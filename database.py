@@ -6,7 +6,7 @@ cursor = db.cursor()
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS users(
     user_id INTEGER PRIMARY KEY,
-    balance INTEGER DEFAULT 0,
+    balance REAL DEFAULT 0,
     miners INTEGER DEFAULT 0,
     last_bonus TEXT DEFAULT '',
     last_mining INTEGER DEFAULT 0,
@@ -158,7 +158,12 @@ def get_all_users():
 
 def get_top_users():
     cursor.execute(
-        "SELECT user_id, balance FROM users ORDER BY balance DESC LIMIT 10"
+        """
+        SELECT user_id, miners, balance
+        FROM users
+        ORDER BY miners DESC, balance DESC
+        LIMIT 10
+        """
     )
     return cursor.fetchall()
 

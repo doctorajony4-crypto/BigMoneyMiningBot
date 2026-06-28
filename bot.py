@@ -1,11 +1,14 @@
+from email import message
 import time
 import asyncio
 from datetime import date
 from database import add_user, get_balance, get_miners, buy_miner, add_balance, remove_balance, user_exists, get_last_bonus, set_last_bonus, get_last_mining, set_last_mining, set_referrer, get_referrer, get_user_count, get_all_users, get_top_users 
 from aiogram import F, Bot, Dispatcher
 from aiogram.filters import CommandStart, Command
-from aiogram.types import Message
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from keyboard import main_menu
+from aiogram.types import Message, CallbackQuery
+
 
 TOKEN = "8651316401:AAHak7dmEJtxacxIPT8niJmAGAuDA61-vKk"
 bot = Bot(token=TOKEN)
@@ -13,8 +16,83 @@ dp = Dispatcher()
 ADMIN_ID = 8370813725
 
 
+CHANNELS = [
+    "@BigMoneyMiningGroup",
+    "@bigmoneyminingbotchannels",
+]
+
+
+async def check_subscription(user_id):
+    try:
+        for channel in CHANNELS:
+            member = await bot.get_chat_member(
+                channel,
+                user_id
+            )
+
+            if member.status not in [
+                "member",
+                "administrator",
+                "creator"
+            ]:
+                return False
+
+        return True
+
+    except Exception as e:
+        print(e)
+        return False
+
+
 @dp.message(CommandStart())
 async def start_handler(message: Message):
+
+    subscribed = await check_subscription(
+        message.from_user.id
+    )
+
+    if not subscribed:
+
+        keyboard = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text="📢 Telegram",
+                        url="https://t.me/BigMoneyMiningGroup"
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
+                        text="📢 Telegram",
+                        url="https://t.me/bigmoneyminingbotchannels"
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
+                        text="🌐 Instagram",
+                        url="https://www.instagram.com/bigmoneyminingbot?igsh=dm5rbWtiZnU5aXQ1"
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
+                        text="📺 YouTube",
+                        url="https://www.youtube.com/channel/UCAy7Nxao5eEykOlKjwagTWA"
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
+                        text="✅ Проверить",
+                        callback_data="check_sub"
+                    )
+                ]
+            ]
+        )
+
+        await message.answer(
+            "❌ Для использования бота подпишитесь на канал!",
+            reply_markup=keyboard
+        )
+        return
 
     user_id = message.from_user.id
 
@@ -43,6 +121,30 @@ async def start_handler(message: Message):
     )
 
 
+
+@dp.callback_query(F.data == "check_sub")
+async def check_sub(callback: CallbackQuery):
+
+    subscribed = await check_subscription(
+        callback.from_user.id
+    )
+
+    if subscribed:
+
+        await callback.message.delete()
+
+        await callback.message.answer(
+            "✅ Подписка подтверждена!"
+        )
+
+    else:
+
+        await callback.answer(
+            "❌ Вы не подписаны!",
+            show_alert=True
+        )
+
+
 @dp.message(F.text == "💰 Баланс")
 async def balance_handler(message: Message):
 
@@ -56,7 +158,8 @@ async def balance_handler(message: Message):
     minutes = (now - last_mining) // 60
 
     if minutes > 0 and miners > 0:
-        profit = minutes * miners
+
+        profit = round(minutes * miners * 0.00964, 6)
 
         add_balance(user_id, profit)
 
@@ -70,17 +173,17 @@ async def balance_handler(message: Message):
 
 
 @dp.message(F.text == "👷 Купить шахтёра")
-async def miner_handler(message: Message):
+async def buy_miner_handler(message: Message):
 
     balance = get_balance(message.from_user.id)
 
-    if balance < 100:
+    if balance < 1000:
         await message.answer(
-            "❌ Недостаточно монет!\n\nСтоимость шахтёра: 100 монет."
+            "❌ Недостаточно монет!\n\nСтоимость шахтёра: 1000 монет."
         )
         return
 
-    remove_balance(message.from_user.id, 100)
+    remove_balance(message.from_user.id, 1000)
     buy_miner(message.from_user.id)
 
     miners = get_miners(message.from_user.id)
@@ -91,8 +194,6 @@ async def miner_handler(message: Message):
         f"👷 Шахтёров: {miners}\n"
         f"💰 Баланс: {balance}"
     )
-
-    buy_miner(message.from_user.id)
 
     miners = get_miners(message.from_user.id)
 
@@ -139,21 +240,6 @@ async def users_handler(message: Message):
         f"👥 Пользователей в боте: {users}"
     )
 
-
-@dp.message(Command("users"))
-async def users_handler(message: Message):
-
-    if message.from_user.id != ADMIN_ID:
-        return
-
-    users = get_user_count()
-
-    await message.answer(
-        f"👥 Пользователей в боте: {users}"
-    )
-
-
-# MANA SHU YERGA QO'YING ⬇️
 
 @dp.message(Command("send"))
 async def send_handler(message: Message):
@@ -209,19 +295,24 @@ async def top_button_handler(message: Message):
 
     top_users = get_top_users()
 
-    text = "🏆 ТОП 10 игроков\n\n"
+    text = "🏆 ТОП 10 Шахтёров Big Money\n\n"
 
-    place = 1
+    medals = ["🥇", "🥈", "🥉"]
 
-    for user_id, balance in top_users:
+    for i, (user_id, miners, balance) in enumerate(top_users):
+
+        if i < 3:
+            place = medals[i]
+        else:
+            place = f"{i+1}."
+
         text += (
-            f"{place}. ID: {user_id}\n"
+            f"{place} ID: {user_id}\n"
+            f"👷 Шахтёров: {miners}\n"
             f"💰 Баланс: {balance}\n\n"
         )
-        place += 1
 
-    await message.answer(text)    
-
+    await message.answer(text)
 
 async def main():
     await dp.start_polling(bot)
@@ -252,11 +343,11 @@ async def bonus_handler(message: Message):
         )
         return
 
-    add_balance(message.from_user.id, 500)
+    add_balance(message.from_user.id, 10)
     set_last_bonus(message.from_user.id, today)
 
     await message.answer(
-        "🎁 Вы получили ежедневный бонус!\n\n💰 +500 монет"
+        "🎁 Вы получили ежедневный бонус!\n\n💰 +10 монет"
     )
 
 
@@ -265,32 +356,70 @@ async def deposit_handler(message: Message):
 
     await message.answer(
         "💳 Пополнение баланса\n\n"
-        "Для пополнения обратитесь к администратору.\n\n"
-        "👤 Администратор: @BigMoneyMiningBot"
+        "📌 Минимальная сумма пополнения: 1$\n\n"
+
+        "🟠 TRX:\n"
+        "TAyD7iAiaeenqoqQVwwvCCbHhSGYrWkdja\n\n"
+
+        "🟢 USDT (TRC20):\n"
+        "TAyD7iAiaeenqoqQVwwvCCbHhSGYrWkdja\n\n"
+
+        "🔵 Ethereum (ERC20):\n"
+        "0x8d2781cf78a9eca01965d64d623cd01c5bd7da01\n\n"
+
+        "🟡 BTC:\n"
+        "1Czsehyx1Nkuy69JAXtLpd678tkCqBbTLs\n\n"
+
+        "После оплаты отправьте администратору:\n\n"
+        "1️⃣ Скриншот платежа\n"
+        "2️⃣ Ваш Telegram ID\n"
+        "3️⃣ Сумму пополнения\n\n"
+
+        "👤 Администратор:\n"
+        "@BigMoneyMiningBotAdmin"
     )
 
 
+withdraw_requests = {}
 @dp.message(F.text == "🏦 Вывести средства")
 async def withdraw_handler(message: Message):
-
-    user_id = message.from_user.id
-    balance = get_balance(user_id)
-
-    if balance < 1000:
-        await message.answer(
-            "❌ Минимальный вывод: 1000 монет"
-        )
-        return
-
-    await bot.send_message(
-        ADMIN_ID,
-        f"💸 Новая заявка на вывод\n\n"
-        f"👤 ID: {user_id}\n"
-        f"💰 Баланс: {balance} монет"
-    )
+    withdraw_requests[message.from_user.id] = {
+        "step": "amount"
+    }
 
     await message.answer(
-        "✅ Заявка отправлена администратору"
+        "🏦 Вывод средств\n\n"
+        "Отправьте заявку в следующем формате:\n\n"
+        "💰 Сумма:\n"
+        "💎 Криптовалюта:\n"
+        "👛 Кошелёк:\n"
+        "Пример:\n"
+        "Сумма: 100000\n"
+        "Криптовалюта: USDT TRC20\n"
+        "Кошелёк: TXXXXXXXXXXXXXXXXX\n"
+    )
+
+
+@dp.message(F.text == "ℹ️ Информация")
+async def info_handler(message: Message):
+
+    await message.answer(
+        "📊 <b>Информация о проекте Big Money</b>\n\n"
+        
+        "💵 <b>Курс обмена:</b>\n"
+        "• 1000 Coin = 1$\n\n"
+        
+        "💳 <b>Пополнение:</b>\n"
+        "• Минимальная сумма: 1$\n\n"
+        
+        "🏦 <b>Вывод средств:</b>\n"
+        "• Минимальная сумма: 10$\n\n"
+        
+        "⛏ <b>Майнинг:</b>\n"
+        "• 1 Шахтёр = 0.00964 Coin в минуту\n\n"
+        
+        "🚀 Покупайте шахтёров и увеличивайте свой доход!",
+        parse_mode="HTML"
     )
 
 
@@ -298,6 +427,7 @@ async def withdraw_handler(message: Message):
 async def addbalance_handler(message: Message):
 
     if message.from_user.id != ADMIN_ID:
+        await message.answer("❌ У вас нет доступа!")
         return
 
     try:
@@ -306,12 +436,17 @@ async def addbalance_handler(message: Message):
         add_balance(int(user_id), int(amount))
 
         await message.answer(
-            f"✅ Пользователю {user_id} начислено {amount} монет"
+            f"✅ Пользователю {user_id} начислено {amount} монет."
         )
 
-    except:
+        await bot.send_message(
+            int(user_id),
+            f"💰 Администратор начислил вам {amount} монет!"
+        )
+
+    except Exception as e:
         await message.answer(
-            "Использование:\n/addbalance ID СУММА"
+            f"❌ Ошибка!\n\nИспользование:\n/addbalance ID СУММА\n\n{e}"
         )
 
 
@@ -336,11 +471,64 @@ async def removebalance_handler(message: Message):
         )            
 
 
+@dp.message() 
+async def withdraw_process(message: Message):
+    user_id = message.from_user.id
+
+    if user_id not in withdraw_requests:
+        return
+
+    try:
+        lines = message.text.split("\n")
+
+        amount_line = lines[0]
+        amount = int(amount_line.replace("Сумма:", "").strip())
+
+        if amount < 10000:
+            await message.answer(
+                "❌ Минимальная сумма вывода: 10000 монет!"
+            )
+            return
+
+        balance = get_balance(user_id)
+
+        if amount > balance:
+            await message.answer(
+                f"❌ Недостаточно средств!\n\n"
+                f"💰 Ваш баланс: {balance}"
+            )
+            return
+  
+
+        remove_balance(user_id, amount)
+
+        await bot.send_message(
+            ADMIN_ID,
+            f"🏦 Новая заявка на вывод\n\n"
+            f"🆔 Telegram ID пользователя: {user_id}\n"
+            f"💰 Сумма вывода: {amount}\n\n"
+            f"{message.text}"
+        )
+
+        await message.answer(
+             "✅ Заявка отправлена администратору.\n\n"
+             "⏳ Ожидайте обработки."
+        )
+
+        del withdraw_requests[user_id]
+    except Exception as e:
+        await message.answer(
+            "❌ Неверный формат заявки!\n\n"
+            "Пример:\n"
+            "Сумма: 20000\n"
+            "Криптовалюта: USDT TRC20\n"
+            "Кошелёк: TXXXXXXX\n"
+        )
+
+
 async def main():
     await dp.start_polling(bot)
 
 
 if __name__ == "__main__":
     asyncio.run(main())
-
-

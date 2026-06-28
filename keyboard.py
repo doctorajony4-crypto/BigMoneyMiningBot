@@ -11,7 +11,7 @@ main_menu = ReplyKeyboardMarkup(
         [KeyboardButton(text="📊 Статистика")],
         [KeyboardButton(text="🏆 ТОП Игроков")],
         [KeyboardButton(text="👑 Админ панель")],
-        [KeyboardButton(text="⚙️ Настройки")]
+        [KeyboardButton(text="ℹ️ Информация")]
     ],
     resize_keyboard=True
 )
