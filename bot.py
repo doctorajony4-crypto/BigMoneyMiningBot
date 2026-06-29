@@ -10,7 +10,7 @@ from keyboard import main_menu
 from aiogram.types import Message, CallbackQuery
 
 
-TOKEN = "8651316401:AAHak7dmEJtxacxIPT8niJmAGAuDA61-vKk"
+TOKEN = "8651316401:AAHAn0Fkelr73k0YEQAlVMKDL37xEgY8vag"
 bot = Bot(token=TOKEN)
 dp = Dispatcher()
 ADMIN_ID = 8370813725
